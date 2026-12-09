@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ALETHEIA // Autonomous RL Control Center</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-glyph">◈</span>
+        <div>
+          <h1>ALETHEIA</h1>
+          <span class="subtitle">TABULA RASA EDGE RL // HARDWARE CONTROL</span>
+        </div>
+      </div>
+
+      <div class="connection-bar">
+        <input id="server-url" type="text" value="http://127.0.0.1:8000" placeholder="http://server:8000" aria-label="Server URL" />
+        <input id="auth-token" type="password" placeholder="API / WS Token" aria-label="Auth Token" />
+        <button id="btn-connect" class="btn btn-gold">CONNECT</button>
+        <button id="btn-disconnect" class="btn btn-ghost" disabled>DISCONNECT</button>
+      </div>
+
+      <div class="status-cluster">
+        <span id="badge-ws" class="badge badge-offline">WS: OFFLINE</span>
+        <span id="badge-uart" class="badge badge-offline">UART: IDLE</span>
+        <button id="btn-contract" class="btn btn-ghost">API CONTRACT</button>
+        <button id="btn-estop" class="btn btn-estop">E-STOP</button>
+      </div>
+    </header>
+
+    <!-- API CONTRACT DRAWER -->
+    <section id="contract-drawer" class="drawer hidden">
+      <div class="drawer-header">
+        <h2>FLASK / WEBSOCKET HARDWARE API CONTRACT</h2>
+        <button id="btn-close-contract" class="btn btn-ghost">CLOSE ✕</button>
+      </div>
+      <div class="contract-grid">
+        <div class="contract-card">
+          <h3>1. Inbound WebSocket Frames (Server → UI)</h3>
+          <pre><code>{
+  "type": "telemetry",
+  "epoch": 12,
+  "step": 480,
+  "reward": 14.75,
+  "reward_delta": 0.42,
+  "epsilon": 0.65,
+  "led": { "x": 0.52, "y": 0.41, "detected": true },
+  "target": { "x": 0.55, "y": 0.40 },
+  "uart": { "hex": "AA 01 10 55", "ack": true },
+  "joints": { "m1": 120, "m2": -45 }
+}</code></pre>
+        </div>
+        <div class="contract-card">
+          <h3>2. Outbound WebSocket Commands (UI → Server)</h3>
+          <pre><code>// Training Control
+{ "type": "training", "action": "start" | "pause" | "reset_weights" }
+{ "type": "epsilon", "value": 0.25 }
+
+// Target Waypoints (Normalized 0..1)
+{ "type": "template", "points": [{"x": 0.2, "y": 0.2}, ...] }
+
+// Dual-Channel Emergency Halt
+{ "type": "estop" }</code></pre>
+        </div>
+        <div class="contract-card">
+          <h3>3. Authenticated REST Endpoints (Bearer Token)</h3>
+          <pre><code>GET  /stream?token=SECRET           -> MJPEG Camera Feed
+POST /api/jog                       -> { "motor": 1|2, "steps": -50..50 }
+POST /api/weights/import            -> { "weights": { ... } }
+GET  /api/weights/export            -> Downloads .json weights
+POST /api/estop                     -> Immediate AVR Halt Fallback
+POST /api/estop/reset               -> Clears E-STOP interlock</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT PANEL: VISION & DIGITAL CANVAS -->
+      <section class="panel viewport-panel" id="viewport-panel">
+        <div class="panel-header">
+          <h2>OVERHEAD VISION &amp; TARGET CANVAS</h2>
+          <div class="toolbar">
+            <select id="preset-select" aria-label="Target Preset">
+              <option value="none">-- Select Preset --</option>
+              <option value="L">Letter 'L'</option>
+              <option value="circle">Circle</option>
+              <option value="square">Square</option>
+            </select>
+            <button id="btn-draw-mode" class="btn btn-ghost">DRAW: OFF</button>
+            <button id="btn-clear-canvas" class="btn btn-ghost">CLEAR</button>
+            <button id="btn-push-template" class="btn btn-gold">PUSH TARGET</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <img id="mjpeg-stream" alt="Live MJPEG Overhead Feed" class="hidden" />
+          <div id="stream-placeholder" class="stream-placeholder">
+            <span>NO MJPEG STREAM // CONNECT SERVER TO BIND /stream</span>
+          </div>
+          <canvas id="overlay-canvas" width="640" height="480"></canvas>
+        </div>
+
+        <div class="viewport-footer">
+          <span id="coord-led">LED: -- , --</span>
+          <span id="coord-target">TARGET: -- , --</span>
+          <span id="uart-last-hex">LAST PKT: -- -- -- --</span>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: TELEMETRY & COMMAND DECK -->
+      <aside class="command-stack">
+        <!-- TELEMETRY METRICS -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>LIVE TELEMETRY</h2>
+            <span id="agent-state" class="mono muted">IDLE</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <span class="kpi-label">EPOCH</span>
+              <span id="kpi-epoch" class="kpi-value">--</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">STEP</span>
+              <span id="kpi-step" class="kpi-value">--</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">REWARD</span>
+              <span id="kpi-reward" class="kpi-value gold">--</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">EPSILON</span>
+              <span id="kpi-epsilon" class="kpi-value">--</span>
+            </div>
+          </div>
+          <canvas id="reward-chart" width="420" height="120"></canvas>
+        </section>
+
+        <!-- RL LOOP & WEIGHTS -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>AGENT &amp; WEIGHTS</h2>
+          </div>
+          <div class="btn-row">
+            <button id="btn-train-start" class="btn btn-gold" disabled>START LOOP</button>
+            <button id="btn-train-pause" class="btn btn-ghost" disabled>PAUSE</button>
+            <button id="btn-train-reset" class="btn btn-danger" disabled>RESET NN</button>
+          </div>
+          <div class="slider-row">
+            <label for="epsilon-slider">EXPLORATION (ε)</label>
+            <input id="epsilon-slider" type="range" min="0" max="1" step="0.01" value="1.00" disabled />
+            <span id="epsilon-val" class="mono">1.00</span>
+          </div>
+          <div class="btn-row">
+            <label class="btn btn-ghost file-label">
+              IMPORT .JSON
+              <input id="file-weights" type="file" accept=".json" hidden />
+            </label>
+            <button id="btn-export-weights" class="btn btn-ghost" disabled>EXPORT .JSON</button>
+          </div>
+        </section>
+
+        <!-- MANUAL JOG & SOFT LIMITS -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>MANUAL JOG (SOFT-LIMIT GUARDED)</h2>
+            <span id="joint-pos" class="mono muted">M1: -- | M2: --</span>
+          </div>
+          <div class="jog-controls">
+            <div class="jog-step-select">
+              <label for="jog-steps">STEP PULSE</label>
+              <select id="jog-steps">
+                <option value="5">5 steps</option>
+                <option value="10" selected>10 steps</option>
+                <option value="25">25 steps</option>
+                <option value="50">50 steps</option>
+              </select>
+            </div>
+            <div class="dpad">
+              <div></div>
+              <button class="btn btn-ghost jog-btn" data-motor="2" data-dir="1" disabled>M2 +</button>
+              <div></div>
+              <button class="btn btn-ghost jog-btn" data-motor="1" data-dir="-1" disabled>M1 -</button>
+              <button class="btn btn-ghost" id="btn-home" disabled>HOME</button>
+              <button class="btn btn-ghost jog-btn" data-motor="1" data-dir="1" disabled>M1 +</button>
+              <div></div>
+              <button class="btn btn-ghost jog-btn" data-motor="2" data-dir="-1" disabled>M2 -</button>
+              <div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4-BYTE UART PACKET LOG -->
+        <section class="panel log-panel">
+          <div class="panel-header">
+            <h2>UART 4-BYTE BINARY LOG</h2>
+            <button id="btn-clear-log" class="btn btn-ghost">CLEAR</button>
+          </div>
+          <div id="uart-log" class="uart-log"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- E-STOP LOCKOUT OVERLAY -->
+  <div id="estop-overlay" class="estop-overlay hidden">
+    <div class="estop-modal">
+      <h2>EMERGENCY STOP ENGAGED</h2>
+      <p>AVR step pulses halted and RL training loop suspended.</p>
+      <button id="btn-estop-reset" class="btn btn-gold">CONFIRM CLEAR &amp; RESET E-STOP</button>
+    </div>
+  </div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
+
