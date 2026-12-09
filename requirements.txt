@@ -1,0 +1,5 @@
+flask
+flask-sock
+numpy
+opencv-python-headless
+pyserial
