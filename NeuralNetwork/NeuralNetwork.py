@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 INPUT_SIZE = 6                  # [arm_x, arm_y, goal_x, goal_y, demo_vx, demo_vy]
-OUTPUT_SIZE = 5                 # [M1+, M1-, M2+, M2-, HOLD]
+OUTPUT_SIZE = 7                 # [M1+, M1-, M2+, M2-, M3+, M3-, HOLD]
 HIDDEN_LAYERS = [16, 16]        # Neurons per hidden layer
 
 EPOCHS = 10000                  # Training iterations

@@ -564,7 +564,8 @@ select:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .jog-step-select {
@@ -581,8 +582,16 @@ select:focus {
   gap: 6px;
 }
 
-.dpad .btn {
+.dpad .btn,
+.m3-jog .btn {
   min-height: 42px;
+}
+
+.m3-jog {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 68px;
 }
 
 /* PACKET LOG */

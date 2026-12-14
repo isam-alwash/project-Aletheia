@@ -55,7 +55,7 @@
   "led": { "x": 0.52, "y": 0.41, "detected": true },
   "demo": { "x": 0.54, "y": 0.40, "vx": 0.01, "vy": -0.01, "detected": true },
   "uart": { "hex": "AA 01 0A 00 2A 21 55", "ack": true, "seq": 42, "sent": true },
-  "joints": { "m1": 120, "m2": -45 }
+  "joints": { "m1": 120, "m2": -45, "m3": 30 }
 }</code></pre>
         </div>
         <div class="contract-card">
@@ -76,7 +76,7 @@
           <pre><code>GET  /api/status             -> Bridge, NN arch, joints, E-STOP
 POST /api/bridge/reconnect   -> Rebind ESP32-C3 Mini USB/Serial
 POST /api/vision/frame       -> HTTP JPEG frame fallback
-POST /api/jog                -> { "motor": 1|2, "steps": -50..50 }
+POST /api/jog                -> { "motor": 1|2|3, "steps": -50..50 }
 POST /api/weights/import     -> NeuralNetwork.py .json weights
 GET  /api/weights/export     -> Downloads .json weights
 POST /api/estop              -> Immediate ESP-NOW E-STOP
@@ -190,8 +190,8 @@ POST /api/estop/reset        -> Clears E-STOP interlock</code></pre>
               <span id="kpi-epsilon" class="kpi-value">--</span>
             </div>
             <div class="kpi">
-              <span class="kpi-label">JOINTS (M1/M2)</span>
-              <span id="joint-pos" class="kpi-value kpi-sm">-- / --</span>
+              <span class="kpi-label">JOINTS (M1/M2/M3)</span>
+              <span id="joint-pos" class="kpi-value kpi-sm">-- / -- / --</span>
             </div>
           </div>
         </section>
@@ -200,7 +200,7 @@ POST /api/estop/reset        -> Clears E-STOP interlock</code></pre>
         <section class="glass panel">
           <div class="panel-header">
             <h2>NUMPY RL AGENT &amp; WEIGHTS</h2>
-            <span id="nn-arch" class="mono muted">6→16→16→5</span>
+            <span id="nn-arch" class="mono muted">6→16→16→7</span>
           </div>
           <div class="btn-row">
             <button id="btn-train-start" class="btn btn-gold" disabled>START LOOP</button>
@@ -247,6 +247,10 @@ POST /api/estop/reset        -> Clears E-STOP interlock</code></pre>
               <div></div>
               <button class="btn btn-glass jog-btn" data-motor="2" data-dir="-1" disabled>M2 -</button>
               <div></div>
+            </div>
+            <div class="m3-jog">
+              <button class="btn btn-glass jog-btn" data-motor="3" data-dir="1" disabled>M3 +</button>
+              <button class="btn btn-glass jog-btn" data-motor="3" data-dir="-1" disabled>M3 -</button>
             </div>
           </div>
         </section>

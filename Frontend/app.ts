@@ -25,7 +25,7 @@ interface TelemetryFrame {
     sent?: boolean;
     connected?: boolean;
   };
-  joints?: { m1: number; m2: number };
+  joints?: { m1: number; m2: number; m3?: number };
 }
 
 interface NeuralWeightsPayload {
@@ -448,7 +448,8 @@ class AletheiaDashboard {
     }
 
     if (frame.joints) {
-      document.getElementById("joint-pos")!.textContent = `${frame.joints.m1} / ${frame.joints.m2}`;
+      const m3 = frame.joints.m3 !== undefined ? frame.joints.m3 : "--";
+      document.getElementById("joint-pos")!.textContent = `${frame.joints.m1} / ${frame.joints.m2} / ${m3}`;
     }
 
     if (frame.type !== "telemetry") return;

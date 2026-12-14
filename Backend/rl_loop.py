@@ -33,6 +33,8 @@ class NeuralNetAdapter:
         (1, -1),
         (2, 1),
         (2, -1),
+        (3, 1),
+        (3, -1),
         (0, 0),
     )
 
@@ -58,7 +60,7 @@ class NeuralNetAdapter:
         """
         Choose an action using epsilon-greedy exploration over the NumPy NN policy.
         State vector: [arm_x, arm_y, goal_x, goal_y, demo_vx, demo_vy]
-        Returns: (motor_id [0|1|2], signed_steps [-50..50], action_index [0..4])
+        Returns: (motor_id [0|1|2|3], signed_steps [-50..50], action_index [0..6])
         """
         arr = np.asarray(state, dtype=float).reshape(1, -1)
         err = float(np.hypot(state[0] - state[2], state[1] - state[3]))
@@ -204,8 +206,19 @@ class ControllerEngine:
                 "vy": float(demo.get("vy", 0.0)),
             }
         if self._waypoints:
-            pt = self._waypoints[self._wp_idx % len(self._waypoints)]
-            return {"x": float(pt["x"]), "y": float(pt["y"]), "vx": 0.0, "vy": 0.0}
+            n_pts = len(self._waypoints)
+            idx = self._wp_idx % n_pts
+            pt = self._waypoints[idx]
+            vx, vy = 0.0, 0.0
+            if n_pts > 1:
+                next_pt = self._waypoints[(idx + 1) % n_pts]
+                vx = float(
+                    np.clip(float(next_pt["x"]) - float(pt["x"]), -0.25, 0.25)
+                )
+                vy = float(
+                    np.clip(float(next_pt["y"]) - float(pt["y"]), -0.25, 0.25)
+                )
+            return {"x": float(pt["x"]), "y": float(pt["y"]), "vx": vx, "vy": vy}
         return None
 
     def _run_loop(self) -> None:
@@ -244,7 +257,7 @@ class ControllerEngine:
                 ]
                 motor, raw_steps, action_idx = self.nn.select_action(state)
 
-                if motor in (1, 2) and raw_steps != 0:
+                if motor in (1, 2, 3) and raw_steps != 0:
                     ok, cmd, _ = self.safety.validate_and_clamp(motor, int(raw_steps))
                     if ok and cmd:
                         last_seq = self.safety.next_seq()
@@ -279,10 +292,14 @@ class ControllerEngine:
                     self._step += 1
                     if (
                         not next_demo.get("detected")
-                        and self._waypoints
-                        and self._step % 25 == 0
+                        and len(self._waypoints) > 1
+                        and (
+                            (tracking_error is not None and tracking_error < 0.05)
+                            or self._step % 25 == 0
+                        )
                     ):
                         self._wp_idx = (self._wp_idx + 1) % len(self._waypoints)
+                        self._prev_dist = None
 
                     self._last_loss = self.nn.update(
                         state, action_idx, reward_delta, next_state

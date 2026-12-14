@@ -14,6 +14,8 @@ EOF_BYTE = 0x55
 
 CMD_MOTOR_1 = 0x01
 CMD_MOTOR_2 = 0x02
+CMD_MOTOR_3 = 0x03
+CMD_MOTOR_4 = 0x04  # Claw / gripper stepper
 CMD_HEARTBEAT = 0xFD
 CMD_HOME = 0xFE
 CMD_ESTOP = 0xFF
@@ -28,7 +30,7 @@ class UartLink:
 
     7-byte Wire Frame:
       [0] SOF (0xAA)
-      [1] Cmd / Motor ID (0x01, 0x02, 0xFD HEARTBEAT, 0xFE HOME, 0xFF ESTOP)
+      [1] Cmd / Motor ID (0x01..0x04 motors, 0xFD HEARTBEAT, 0xFE HOME, 0xFF ESTOP)
       [2] Signed step delta clamped to int8 (-127..127)
       [3] Sequence high byte (uint16 big-endian)
       [4] Sequence low byte  (uint16 big-endian)
