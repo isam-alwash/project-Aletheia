@@ -1,5 +1,8 @@
 flask
 flask-sock
+flask-cors
+simple-websocket
+werkzeug
 numpy
 opencv-python-headless
 pyserial
